@@ -7,11 +7,13 @@ import xbmcgui
 import xbmcplugin
 import xbmcaddon
 
-# Compatibilidad Py2 / Py3
+# Compatibilidad Py2 / Py3 para urllib
 try:
     import urllib.request as urllib_request
 except ImportError:
     import urllib2 as urllib_request
+
+UNICODE_TYPE = getattr(__builtins__, 'unicode', str)
 
 addon = xbmcaddon.Addon()
 HANDLE = int(sys.argv[1])
@@ -83,7 +85,9 @@ def list_videos():
 
     for ch in items:
         li = xbmcgui.ListItem(label=ch["title"])
-
+        
+        # Solución al warning de Kodi: Especificar el tipo de info multimedia
+        li.setInfo('video', {'title': ch["title"], 'mediatype': 'video'})
         li.setProperty("IsPlayable", "true")
 
         li.setArt({
@@ -92,11 +96,19 @@ def list_videos():
             "fanart": ADDON_FANART
         })
 
+        title_str = ch["title"]
+        if sys.version_info[0] < 3 and isinstance(title_str, UNICODE_TYPE):
+            title_str = title_str.encode("utf-8")
+
+        url_str = ch["url"]
+        if sys.version_info[0] < 3 and isinstance(url_str, UNICODE_TYPE):
+            url_str = url_str.encode("utf-8")
+
         play_url = (
             sys.argv[0]
             + "?play=1"
-            + "&url=" + urllib_request.quote(ch["url"], safe="")
-            + "&title=" + urllib_request.quote(ch["title"], safe="")
+            + "&url=" + urllib_request.quote(url_str, safe="")
+            + "&title=" + urllib_request.quote(title_str, safe="")
         )
 
         xbmcplugin.addDirectoryItem(
@@ -122,6 +134,7 @@ def play(params):
     title = params.get("title", "Canal")
 
     li = xbmcgui.ListItem(label=title, path=url)
+    li.setInfo('video', {'title': title, 'mediatype': 'video'})
     li.setProperty("IsPlayable", "true")
 
     xbmcplugin.setResolvedUrl(HANDLE, True, li)
